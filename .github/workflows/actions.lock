@@ -7,7 +7,7 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
         - 'enricomi/publish-unit-test-result-action@v2.26.0'
-        - 'j178/prek-action@v3.1.1'
+        - 'j178/prek-action@v3.1.2'
         - 'ocaml/setup-ocaml@v3.9.1'
     '.github/workflows/claude-review.yml': []
     '.github/workflows/dependabot-automerge.yml':
@@ -21,7 +21,7 @@ workflows:
     '.github/workflows/release.yml':
         - 'actions/checkout@v7.0.1'
         - 'ocaml/setup-ocaml@v3.9.1'
-        - 'softprops/action-gh-release@v3.0.4'
+        - 'softprops/action-gh-release@v3.0.5'
     '.github/workflows/verify-lockfile.yml':
         - 'actions/checkout@v7.0.1'
 dependencies:
@@ -67,9 +67,9 @@ dependencies:
         commit: 'sha1-da5b7be67623cd59bbbd1a0ce4f022050a55605f'
         owner_id: 44700269
         repo_id: 290227969
-    'j178/prek-action@v3.1.1':
-        ref: 'v3.1.1'
-        commit: 'sha1-7b101f8338a08d2bd6fdb3625e4e7692428763a3'
+    'j178/prek-action@v3.1.2':
+        ref: 'v3.1.2'
+        commit: 'sha1-ffc18817213fd6a7359ef0c4a8f3bcbc1590bee2'
         owner_id: 10510431
         repo_id: 1052387486
     'ocaml/setup-ocaml@v3.9.1':
@@ -77,8 +77,8 @@ dependencies:
         commit: 'sha1-ff66428f72b64472e749b22e0ad4dded4b2ddca6'
         owner_id: 1841483
         repo_id: 220799100
-    'softprops/action-gh-release@v3.0.4':
-        ref: 'v3.0.4'
-        commit: 'sha1-8a0cd651e5b2365bd640854a3fa5dfc70e4875f3'
+    'softprops/action-gh-release@v3.0.5':
+        ref: 'v3.0.5'
+        commit: 'sha1-88b783939ccdbabad21b9a37510aed7fad5f2e60'
         owner_id: 2242
         repo_id: 204253808
