@@ -1,7 +1,5 @@
 (test
  (name test_oktree)
- (preprocess
-  (pps ppx_deriving.show))
  (libraries
   qcheck-core
   qcheck-alcotest
@@ -10,11 +8,3 @@
   junit
   gg
   oktree))
-
-(env
- (dev
-  (flags
-   (:standard -warn-error -A)))
- (test
-  (flags
-   (:standard -warn-error -A))))
