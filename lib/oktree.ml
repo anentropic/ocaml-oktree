@@ -11,11 +11,8 @@ module Make : MAKER = functor (V3 : VEC3) ->
 struct
   type vec3 = V3.t
 
-  (* let pp_vec3 = V3.pp *)
-  (*
-    used for debugging func `_print_centres` so that vec components are printed with trailing zeros
-    for consistent width, making it easier to visually compare centres across octants
-  *)
+  (* used by the derived [pp]: prints components with trailing zeros for a
+     consistent width, which makes centres easier to compare by eye *)
   let pp_vec3 fmt p =
     let x, y, z = V3.to_tuple p in
     Format.fprintf fmt "(%f, %f, %f)" x y z
@@ -35,52 +32,21 @@ struct
     seu : tree;
     sed : tree; (* i.e. N/S E/W Up/Down *)
   }
-  [@@deriving show, map, fold, iter]
+  [@@deriving show]
 
   (*
-    Octant tuple structure and mapping to `Node` fields
+    Octant bit encoding (x=bit0, y=bit1, z=bit2), see [octant_of_flags]:
+      SWD 000, SED 001, NWD 010, NED 011, SWU 100, SEU 101, NWU 110, NEU 111
 
-    Bit encoding (x=bit0, y=bit1, z=bit2) and enum names:
-      x0_y0_z0: 0 (000) -> SWD
-      x0_y0_z1: 1 (001) -> SED
-      x0_y1_z0: 2 (010) -> NWD
-      x0_y1_z1: 3 (011) -> NED
-      x1_y0_z0: 4 (100) -> SWU
-      x1_y0_z1: 5 (101) -> SEU
-      x1_y1_z0: 6 (110) -> NWU
-      x1_y1_z1: 7 (111) -> NEU
-
-    The code uses 8-tuples in this order everywhere:
+    [split_by] returns its 8-tuple in this order:
       (swd, sed, nwd, ned, swu, seu, nwu, neu)
-
-    After `tmap8 f` these names are bound to the tuple elements. When a
-    `Node` is constructed in `split_by'` the tuple elements are assigned to
-    record fields as follows (showing both ordinal and zero-based index):
-
-      nwu <- 7th element (index 6)
-      nwd <- 3rd element (index 2)
-      neu <- 8th element (index 7)
-      ned <- 4th element (index 3)
-      swu <- 5th element (index 4)
-      swd <- 1st element (index 0)
-      seu <- 6th element (index 5)
-      sed <- 2nd element (index 1)
-
-    (i.e. Node { centre; half_size; nwu; nwd; neu; ned; swu; swd; seu; sed })
-
-    Important: when creating or consuming these 8-tuples keep the above
-    ordering consistent — `tmap8`, `split_by`, `split_by'`, and
-    `child_of_octant` all rely on it.
   *)
 
   let default_leaf_size = 16
   let repeat_3 a = (a, a, a)
 
-  let tmap8 f (swd, sed, nwd, ned, swu, seu, nwu, neu) =
-    (f swd, f sed, f nwd, f ned, f swu, f seu, f nwu, f neu)
-
   type octant = SWD | SED | NWD | NED | SWU | SEU | NWU | NEU
-  [@@deriving eq, ord, enum, show, iter]
+  [@@deriving enum]
 
   let all_octants =
     List.init (max_octant + 1) (fun i -> octant_of_enum i |> Option.get)
@@ -88,10 +54,6 @@ struct
   let octant_of_flags (cx, cy, cz) =
     let o = Bool.to_int cx + (2 * Bool.to_int cy) + (4 * Bool.to_int cz) in
     octant_of_enum @@ o |> Option.get
-
-  let octant_to_flags oct =
-    let a = octant_to_enum oct in
-    (a land 1 = 1, a land 2 = 2, a land 4 = 4)
 
   (*
     gives octant of a first vector relative to the second vector as a center
@@ -117,27 +79,6 @@ struct
         | SEU -> (swd, sed, nwd, ned, swu, pt :: seu, nwu, neu)
         | NWU -> (swd, sed, nwd, ned, swu, seu, pt :: nwu, neu)
         | NEU -> (swd, sed, nwd, ned, swu, seu, nwu, pt :: neu))
-
-  (*
-    Mapping diagram for the 8-tuple used here:
-      tuple = (swd, sed, nwd, ned, swu, seu, nwu, neu)
-      indexes:  0    1    2    3    4    5    6    7
-
-    Node field assignment (shown in the `Node` constructor below):
-      nwu <- tuple[6]
-      nwd <- tuple[2]
-      neu <- tuple[7]
-      ned <- tuple[3]
-      swu <- tuple[4]
-      swd <- tuple[0]
-      seu <- tuple[5]
-      sed <- tuple[1]
-  *)
-  let split_by' f centre half_size (swd, sed, nwd, ned, swu, seu, nwu, neu) =
-    let swd, sed, nwd, ned, swu, seu, nwu, neu =
-      tmap8 f (swd, sed, nwd, ned, swu, seu, nwu, neu)
-    in
-    Node { centre; half_size; nwu; nwd; neu; ned; swu; swd; seu; sed }
 
   let child_of_octant node = function
     | NWU -> node.nwu
@@ -228,8 +169,20 @@ struct
       in
       if degenerate then Leaf pts
       else
-        split_by' (from_list' leaf_size) centre half_size
-          (swd, sed, nwd, ned, swu, seu, nwu, neu)
+        let sub = from_list' leaf_size in
+        Node
+          {
+            centre;
+            half_size;
+            nwu = sub nwu;
+            nwd = sub nwd;
+            neu = sub neu;
+            ned = sub ned;
+            swu = sub swu;
+            swd = sub swd;
+            seu = sub seu;
+            sed = sub sed;
+          }
 
   let insert okt pt =
     let path = path_to pt okt.tree in
@@ -248,9 +201,6 @@ struct
 
   let tree_of t = t.tree
 
-  (* Euclidean distance. Always positive (i.e. has no direction) *)
-  let distance a b = V3.sub a b |> V3.norm
-
   let rec to_list' children =
     List.concat_map
       (function
@@ -262,56 +212,6 @@ struct
     match tree_of okt with
     | Leaf points -> points
     | Node node -> to_list' (children_of_node node)
-
-  (*
-    Octant usage and `point_pos` behaviour
-
-    - The `octant` variants are used as compact 3-bit descriptors (bit0=x,
-      bit1=y, bit2=z). A bit value of 1 denotes the "positive" half along
-      that axis. `octant_to_flags` / `octant_of_flags` convert between the
-      enum and a (x,y,z) boolean triple.
-
-    - `point_pos dp octant` tests the vector `dp` (point minus centre) against
-      the bitmask described by `octant`. The function returns a *derived*
-      octant that describes which side(s) of the tested region `dp` lies in;
-      this derived octant is then used by `octant_distance'` to choose a
-      distance computation (plane, edge, or vertex distance).
-
-    - Example: `NEU` means (+x, +y, +z) — the point lies inside that child.
-      When some bits are unset the derived octant encodes face/edge/corner
-      relationships used for closest-point distance calculations.
-
-    - Rationale: reusing the `octant` enum avoids defining a separate enum for
-      the distance-test cases. The code intentionally overloads the enum as a
-      compact 3-bit descriptor; `point_pos` performs the boolean tests that
-      produce the derived descriptor used by `octant_distance'`.
-  *)
-  let point_pos dp octant =
-    let u, v, w = octant_to_flags octant in
-    octant_of_flags
-      (V3.x dp >= 0. <> not u, V3.y dp >= 0. <> not v, V3.z dp >= 0. <> not w)
-
-  let octant_distance' dp = function
-    (* pt is in this octant *)
-    | NEU -> 0.0
-    (* adjacent by plane *)
-    | NWU -> V3.x dp
-    | SEU -> V3.y dp
-    | NED -> V3.z dp
-    (* adjacent by edge *)
-    | SWU -> sqrt ((V3.x dp ** 2.) +. (V3.y dp ** 2.))
-    | SED -> sqrt ((V3.y dp ** 2.) +. (V3.z dp ** 2.))
-    | NWD -> sqrt ((V3.x dp ** 2.) +. (V3.z dp ** 2.))
-    (* adjacent by vertex *)
-    | SWD -> V3.norm dp
-
-  (*
-    where [dp] is difference between pt and octant centre
-    ...which is like translating octant centre (with pt) to 0,0,0 origin
-    and [octant] is the child octant id
-  *)
-  let octant_distance dp octant =
-    octant_distance' (V3.map abs_float dp) (point_pos dp octant)
 
   (*
     Depth-first nearest neighbor search with aggressive pruning.
@@ -465,37 +365,4 @@ struct
         match search_node infinity None px py pz node with
         | _, None -> raise Not_found
         | _, Some pt -> pt)
-
-  (* brute-force, for debugging *)
-  let _distances okt p =
-    List.map (fun p' -> (p', distance p p')) (to_list okt)
-
-  let rec _print_centres ?(label = "Root") tree =
-    ignore
-    @@
-    match tree with
-    | Node n ->
-      Format.printf "<%s> centre: %a\n" label pp_vec3 n.centre;
-      List.iter
-        (fun o ->
-           let child = child_of_octant n o in
-           _print_centres ~label:(show_octant o) child)
-        all_octants
-    | Leaf _ -> ()
-
-  let rec _print_centre_distances ?(label = "Root") tree p =
-    ignore
-    @@
-    match tree with
-    | Node n ->
-      Format.printf "<%s> p-to-centre: %f\n" label (distance n.centre p);
-      List.iter
-        (fun o ->
-           let child = child_of_octant n o in
-           let label = label ^ ": " ^ show_octant o in
-           Format.printf "<%s> p-to-surface: %f\n" label
-             (octant_distance (V3.sub p n.centre) o);
-           _print_centre_distances ~label child p)
-        all_octants
-    | Leaf _ -> ()
 end

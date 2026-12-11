@@ -5,14 +5,7 @@
  (instrumentation
   (backend landmarks))
  (preprocess
-  (pps
-   ppx_deriving.show
-   ppx_deriving.ord
-   ppx_deriving.eq
-   ppx_deriving.enum
-   ppx_deriving.map
-   ppx_deriving.fold
-   ppx_deriving.iter)))
+  (pps ppx_deriving.show ppx_deriving.enum)))
 
 (library
  (name oktree_visualise)
@@ -20,14 +13,3 @@
  (modules visualise)
  (optional)
  (libraries oplot))
-
-(env
- (dev
-  (flags
-   (:standard -warn-error -A)))
- (test
-  (flags
-   (:standard -warn-error -A)))
- (visualise
-  (flags
-   (:standard -warn-error -A))))
